@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Product Details — Auto & Phone Shop</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f8f9fa; color: #222; overflow-x: hidden; }
+    
+    /* Navbar */
+    header { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); position: sticky; top: 0; z-index: 100; }
+    .nav-container { max-width: 1200px; margin: 0 auto; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 24px; font-weight: 800; color: #1f6feb; text-decoration: none; }
+    .cart-btn { background: #1f6feb; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .cart-count { background: #fff; color: #1f6feb; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 800; }
+
+    /* Layout */
+    .container { max-width: 1200px; margin: 40px auto; padding: 0 20px; }
+    
+    /* Breadcrumb */
+    .breadcrumb { font-size: 14px; color: #6b7280; margin-bottom: 24px; }
+    .breadcrumb a { color: #6b7280; text-decoration: none; }
+    .breadcrumb a:hover { color: #1f6feb; }
+    .breadcrumb span { color: #111827; font-weight: 500; }
+
+    /* Product Top Area */
+    .product-top { display: grid; grid-template-columns: 1.2fr 1fr; gap: 60px; background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,.05); margin-bottom: 40px; }
+    
+    /* Gallery Layout */
+    .gallery-container { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; min-width: 0; }
+    
+    .thumbnails-col { display: flex; flex-direction: column; gap: 12px; width: 80px; flex-shrink: 0; max-height: 500px; overflow-y: auto; padding-right: 4px; }
+    
+    .thumb { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 1px solid #e5e7eb; transition: 0.2s; background: #f3f4f6; }
+    .thumb:hover, .thumb.active { border: 2px solid #1f6feb; padding: 2px; }
+    
+    /* Main Image container */
+    .main-image-wrap { flex: 1; width: 100%; max-width: 100%; min-width: 0; aspect-ratio: 1; background: #f9fafb; border-radius: 12px; display: flex; justify-content: center; align-items: center; overflow: hidden; border: 1px solid #e5e7eb; }
+    .main-image { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+    /* Details */
+    .details-col { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+    
+    .category-tag { font-size: 13px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+    .product-title { font-size: 32px; font-weight: 800; margin: 0 0 16px; line-height: 1.2; color: #111827; }
+    .product-price { font-size: 28px; font-weight: 800; color: #1f6feb; margin-bottom: 24px; }
+    .product-desc { font-size: 16px; line-height: 1.7; color: #4b5563; margin-bottom: 32px; white-space: pre-wrap; }
+    
+    .stock-status { font-size: 14px; font-weight: 600; margin-bottom: 24px; display: flex; align-items: center; gap: 8px; }
+    .in-stock { color: #10b981; }
+    .out-stock { color: #ef4444; }
+
+    .btn-add-large { width: 100%; background: #1f6feb; color: #fff; border: 0; padding: 18px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 10px; }
+    .btn-add-large:hover { background: #1557c0; }
+    .btn-add-large:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    /* Related Products */
+    .related-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; }
+    
+    .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,.05); transition: transform 0.2s; display: flex; flex-direction: column; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 12px 20px rgba(0,0,0,.1); }
+    .card-img { width: 100%; height: 200px; object-fit: cover; background: #f3f4f6; }
+    .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; }
+    .card-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.4; flex: 1; }
+    .card-price { font-size: 20px; font-weight: 800; color: #111827; margin-bottom: 16px; }
+    .btn-add { width: 100%; background: #f3f4f6; color: #111827; border: 0; padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-add:hover { background: #e5e7eb; }
+
+    /* Cart Drawer */
+    .cart-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    .cart-overlay.open { opacity: 1; pointer-events: auto; }
+    .cart-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 100%; max-width: 400px; background: #fff; z-index: 201; transform: translateX(100%); transition: transform 0.3s ease; display: flex; flex-direction: column; }
+    .cart-drawer.open { transform: translateX(0); }
+    .cart-header { padding: 20px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+    .cart-header h2 { margin: 0; font-size: 20px; }
+    .close-cart { background: none; border: 0; font-size: 24px; cursor: pointer; color: #6b7280; }
+    .cart-items { flex: 1; overflow-y: auto; padding: 20px; }
+    .cart-item { display: flex; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 16px; }
+    .cart-item-img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; background: #f3f4f6; }
+    .cart-item-info { flex: 1; }
+    .cart-item-title { font-weight: 600; font-size: 14px; margin: 0 0 4px; }
+    .cart-item-price { color: #6b7280; font-size: 14px; margin-bottom: 8px; }
+    .qty-controls { display: flex; align-items: center; gap: 10px; }
+    .qty-btn { background: #f3f4f6; border: 0; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .btn-remove { background: none; border: 0; color: #ef4444; font-size: 12px; cursor: pointer; text-decoration: underline; margin-left: auto; }
+    .cart-footer { padding: 20px; border-top: 1px solid #e5e7eb; background: #f9fafb; }
+    .cart-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; margin-bottom: 16px; }
+    .btn-checkout { width: 100%; background: #10b981; color: #fff; border: 0; padding: 14px; border-radius: 8px; font-weight: 700; font-size: 16px; cursor: pointer; }
+
+    /* Mobile Responsiveness */
+    @media (max-width: 900px) {
+      .product-top { grid-template-columns: 1fr; gap: 30px; padding: 20px; }
+      
+      .gallery-container { 
+        flex-direction: column-reverse; 
+        width: 100%;
+        max-width: 100%;
+        gap: 12px;
+      }
+      
+      .thumbnails-col { 
+        flex-direction: row; 
+        width: 100%; 
+        max-height: none; 
+        overflow-x: auto; 
+        padding-bottom: 8px; 
+      }
+      
+      .thumb { width: 60px; height: 60px; flex-shrink: 0; }
+      
+      /* Mobile Image Fix */
+      .main-image-wrap { 
+        width: 100%;
+        max-width: 100%;
+        aspect-ratio: 1; 
+        height: auto;
+      }
+      
+      .main-image { 
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        object-fit: contain; 
+      }
+      
+      .product-title { font-size: 24px; }
+      .product-price { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">AutoParts & Accessories</a>
+      <button class="cart-btn" id="openCartBtn">
+        Cart <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <div class="container" id="mainContent">
+    
+    <div class="breadcrumb">
+      <a href="index.html">Home</a> / <span id="bcCategory">Loading...</span>
+    </div>
+
+    <div class="product-top">
+      <div class="gallery-container">
+        <div class="thumbnails-col" id="thumbnailContainer"></div>
+        <div class="main-image-wrap">
+          <img id="mainImage" class="main-image" src="" alt="Product image" />
+        </div>
+      </div>
+
+      <div class="details-col">
+        <div class="category-tag" id="pCategory">Category</div>
+        <h1 class="product-title" id="pName">Loading...</h1>
+        <div class="product-price" id="pPrice">GHS 0.00</div>
+        <div class="stock-status" id="pStock"></div>
+        <p class="product-desc" id="pDesc">Loading description...</p>
+        <button class="btn-add-large" id="addToCartBtn">Add to Cart</button>
+      </div>
+    </div>
+
+    <h2 class="related-title">Related Products</h2>
+    <div class="grid" id="relatedGrid"></div>
+  </div>
+
+  <!-- Cart Sidebar -->
+  <div class="cart-overlay" id="cartOverlay"></div>
+  <div class="cart-drawer" id="cartDrawer">
+    <div class="cart-header">
+      <h2>Your Cart</h2>
+      <button class="close-cart" id="closeCartBtn">&times;</button>
+    </div>
+    <div class="cart-items" id="cartItemsContainer"></div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total:</span>
+        <span id="cartTotal">GHS 0.00</span>
+      </div>
+      <button class="btn-checkout" onclick="window.location.href='checkout.html'">Proceed to Checkout</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. Init Supabase & State
+    const SUPABASE_URL = "https://lbakettqsqxzhipzklpn.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_2QM9ab7S-kTOCppq7EJ--Q_r09yLAsd"; 
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+    let currentProduct = null;
+    
+    const cartDrawer = document.getElementById("cartDrawer");
+    const cartOverlay = document.getElementById("cartOverlay");
+    const cartCount = document.getElementById("cartCount");
+    const cartItemsContainer = document.getElementById("cartItemsContainer");
+    const cartTotal = document.getElementById("cartTotal");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const productId = urlParams.get('id');
+
+    async function init() {
+      if (!productId) {
+        alert("No product specified.");
+        window.location.href = "index.html";
+        return;
+      }
+      updateCartUI();
+      await loadProduct();
+    }
+
+    async function loadProduct() {
+      const { data, error } = await sb.from("products").select("*").eq("id", productId).single();
+
+      if (error || !data) {
+        alert("Product not found.");
+        window.location.href = "index.html";
+        return;
+      }
+
+      currentProduct = data;
+      renderProductDetails(data);
+      loadRelatedProducts(data.category, data.id);
+    }
+
+    function renderProductDetails(p) {
+      document.title = `${p.name} — Auto & Phone Shop`;
+      
+      const catName = p.category === 'car_parts' ? 'Car Parts' : 'Phone Accessories';
+      document.getElementById("bcCategory").textContent = catName;
+      document.getElementById("pCategory").textContent = catName;
+      document.getElementById("pName").textContent = p.name;
+      document.getElementById("pPrice").textContent = `GHS ${Number(p.price).toFixed(2)}`;
+      document.getElementById("pDesc").textContent = p.description || "No description available for this product.";
+      
+      const stockEl = document.getElementById("pStock");
+      const btn = document.getElementById("addToCartBtn");
+      if (p.stock > 0) {
+        stockEl.innerHTML = `<span class="in-stock">✓ In Stock (${p.stock} available)</span>`;
+        btn.disabled = false;
+        btn.textContent = "Add to Cart";
+      } else {
+        stockEl.innerHTML = `<span class="out-stock">✗ Out of Stock</span>`;
+        btn.disabled = true;
+        btn.textContent = "Out of Stock";
+      }
+
+      const images = (p.image_urls && p.image_urls.length > 0) ? p.image_urls : ["data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' fill='%23e5e7eb'/%3E%3Ctext x='50%25' y='50%25' font-family='sans-serif' font-size='20' fill='%239ca3af' text-anchor='middle' dominant-baseline='middle'%3ENo Image%3C/text%3E%3C/svg%3E"];
+      
+      const mainImg = document.getElementById("mainImage");
+      const thumbContainer = document.getElementById("thumbnailContainer");
+      
+      mainImg.src = images[0];
+      
+      if (images.length > 1) {
+        thumbContainer.innerHTML = images.map((url, index) => `
+          <img src="${url}" class="thumb ${index === 0 ? 'active' : ''}" onclick="setMainImage('${url}', this)" />
+        `).join("");
+      }
+
+      btn.onclick = () => addToCart(p.id);
+    }
+
+    window.setMainImage = function(url, thumbEl) {
+      document.getElementById("mainImage").src = url;
+      document.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
+      thumbEl.classList.add('active');
+    }
+
+    async function loadRelatedProducts(category, excludeId) {
+      const { data, error } = await sb.from("products").select("*").eq("category", category).eq("is_active", true).neq("id", excludeId).limit(4);
+      const grid = document.getElementById("relatedGrid");
+
+      if (error || !data || data.length === 0) {
+        grid.innerHTML = `<p style="color: #6b7280;">No related products found.</p>`;
+        return;
+      }
+
+      grid.innerHTML = data.map(p => {
+        const imgSrc = (p.image_urls && p.image_urls.length > 0) ? p.image_urls[0] : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' fill='%23e5e7eb'/%3E%3C/svg%3E";
+        return `
+          <div class="card">
+            <a href="product.html?id=${p.id}" style="text-decoration: none; color: inherit; display: flex; flex-direction: column; flex: 1;">
+              <img src="${imgSrc}" class="card-img" alt="${p.name}" loading="lazy" />
+              <div class="card-body">
+                <h3 class="card-title">${p.name}</h3>
+                <div class="card-price">GHS ${Number(p.price).toFixed(2)}</div>
+              </div>
+            </a>
+            <div style="padding: 0 16px 16px 16px;">
+              <button class="btn-add" onclick="addToCart('${p.id}')">Add to Cart</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleCart(open) {
+      if (open) { cartDrawer.classList.add("open"); cartOverlay.classList.add("open"); } 
+      else { cartDrawer.classList.remove("open"); cartOverlay.classList.remove("open"); }
+    }
+
+    document.getElementById("openCartBtn").addEventListener("click", () => toggleCart(true));
+    document.getElementById("closeCartBtn").addEventListener("click", () => toggleCart(false));
+    cartOverlay.addEventListener("click", () => toggleCart(false));
+
+    function updateCartUI() {
+      const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+      cartCount.textContent = totalCount;
+
+      if (cart.length === 0) {
+        cartItemsContainer.innerHTML = `<p style="text-align: center; color: #6b7280; margin-top: 20px;">Your cart is empty.</p>`;
+      } else {
+        cartItemsContainer.innerHTML = cart.map(item => {
+          const imgSrc = item.image_url || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' fill='%23e5e7eb'/%3E%3C/svg%3E";
+          return `
+            <div class="cart-item">
+              <img src="${imgSrc}" class="cart-item-img" />
+              <div class="cart-item-info">
+                <h4 class="cart-item-title">${item.name}</h4>
+                <div class="cart-item-price">GHS ${Number(item.price).toFixed(2)}</div>
+                <div class="qty-controls">
+                  <button class="qty-btn" onclick="changeQty('${item.id}', -1)">-</button>
+                  <span>${item.quantity}</span>
+                  <button class="qty-btn" onclick="changeQty('${item.id}', 1)">+</button>
+                  <button class="btn-remove" onclick="removeFromCart('${item.id}')">Remove</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      cartTotal.textContent = `GHS ${total.toFixed(2)}`;
+    }
+
+    function saveCart() {
+      localStorage.setItem('cart', JSON.stringify(cart));
+      updateCartUI();
+    }
+
+    window.addToCart = function(productData) {
+      let product = typeof productData === 'string' ? currentProduct : productData;
+      if (!product) return;
+
+      const cartImage = (product.image_urls && product.image_urls.length > 0) ? product.image_urls[0] : null;
+      
+      const existing = cart.find(item => item.id === product.id);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({
+          id: product.id, name: product.name, price: product.price,
+          image_url: cartImage, category: product.category, quantity: 1
+        });
+      }
+      
+      saveCart();
+      toggleCart(true);
+    }
+
+    window.changeQty = function(id, delta) {
+      const item = cart.find(i => i.id === id);
+      if (!item) return;
+      item.quantity += delta;
+      if (item.quantity <= 0) { removeFromCart(id); } else { saveCart(); }
+    }
+
+    window.removeFromCart = function(id) {
+      cart = cart.filter(item => item.id !== id);
+      saveCart();
+    }
+
+    init();
+  </script>
+</body>
+</html>

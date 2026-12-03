@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; display: flex; justify-content: center; align-items: center; height: calc(100vh - 56px); }
+    
+    .chat-placeholder { text-align: center; background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,.05); max-width: 500px; }
+    .chat-placeholder h2 { margin-top: 0; }
+    .chat-placeholder p { color: #6b7280; line-height: 1.6; margin-bottom: 24px; }
+    .btn-wa { background: #25D366; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; display: inline-block; font-size: 16px; }
+    .btn-wa:hover { background: #1fa855; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "chat.html" });
+      
+      main.innerHTML = `
+        <div class="chat-placeholder">
+          <h2>Live Chat Support</h2>
+          <p>Your customers currently use the WhatsApp checkout flow. To manage all conversations in one place, click the button below to open your WhatsApp Business inbox.</p>
+          <a href="https://web.whatsapp.com/" target="_blank" class="btn-wa">Open WhatsApp Web</a>
+        </div>
+      `;
+    })();
+  </script>
+</body>
+</html>

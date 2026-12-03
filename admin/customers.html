@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Customers</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+
+    /* Layout */
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .admin-topbar .who { font-size: 14px; opacity: .85; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link:hover { background: #f1f2f4; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; min-height: calc(100vh - 56px); }
+
+    /* Page UI */
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .header-row h2 { margin: 0; font-size: 24px; }
+    
+    .search-box { padding: 10px 16px; border: 1px solid #d1d5db; border-radius: 6px; width: 300px; font-size: 14px; }
+
+    /* Table */
+    .table-wrap { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th, td { padding: 16px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+    tr:last-child td { border-bottom: 0; }
+    
+    .customer-name { font-weight: 700; font-size: 15px; color: #111827; margin-bottom: 4px; }
+    .customer-phone { font-weight: 500; color: #1f6feb; text-decoration: none; }
+    .customer-phone:hover { text-decoration: underline; }
+    
+    .address-box { font-size: 13px; color: #4b5563; line-height: 1.5; margin-top: 8px; }
+    
+    .stat-badge { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; }
+    .stat-value { font-size: 16px; font-weight: 700; color: #111827; }
+    .stat-label { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+    
+    .empty-state { text-align: center; padding: 40px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    let allCustomers = [];
+
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "customers.html" });
+      
+      main.innerHTML = `
+        <div class="header-row">
+          <h2>Customers</h2>
+          <input type="text" id="searchInput" class="search-box" placeholder="Search by name or phone..." />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Last Delivery Address</th>
+                <th>Total Orders</th>
+                <th>Lifetime Value</th>
+                <th>Last Order Date</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody">
+              <tr><td colspan="5" class="empty-state">Loading customers...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        filterCustomers(e.target.value.toLowerCase());
+      });
+
+      loadCustomers();
+    })();
+
+    async function loadCustomers() {
+      const tbody = document.getElementById("customersTableBody");
+
+      // Fetch from the customer_directory view we created in SQL
+      const { data, error } = await sb
+        .from("customer_directory")
+        .select("*")
+        .order("last_order_at", { ascending: false });
+
+      if (error) {
+        console.error("Error loading customers:", error);
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:red;">Failed to load customers.</td></tr>`;
+        return;
+      }
+
+      allCustomers = data;
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No customers yet. Customers are created automatically when an order is placed.</td></tr>`;
+        return;
+      }
+
+      renderTable(allCustomers);
+    }
+
+    function filterCustomers(query) {
+      if (!query) {
+        renderTable(allCustomers);
+        return;
+      }
+
+      const filtered = allCustomers.filter(c => 
+        (c.customer_name && c.customer_name.toLowerCase().includes(query)) ||
+        (c.customer_phone && c.customer_phone.toLowerCase().includes(query))
+      );
+      
+      renderTable(filtered);
+    }
+
+    function renderTable(customers) {
+      const tbody = document.getElementById("customersTableBody");
+
+      if (customers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No customers match your search.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = customers.map(c => {
+        const lastOrderDate = new Date(c.last_order_at).toLocaleDateString(undefined, { 
+          year: 'numeric', month: 'short', day: 'numeric' 
+        });
+
+        // Create a WhatsApp link for the customer
+        let waNumber = c.customer_phone;
+        if (waNumber && waNumber.startsWith('0') && waNumber.length === 10) {
+           waNumber = '233' + waNumber.substring(1);
+        }
+        const waLink = `https://wa.me/${waNumber}`;
+
+        return `
+          <tr>
+            <td>
+              <div class="customer-name">${c.customer_name}</div>
+              <a href="${waLink}" target="_blank" class="customer-phone">${c.customer_phone}</a>
+            </td>
+            <td>
+              <div class="address-box">
+                ${c.last_delivery_address}<br/>
+                <span style="color: #6b7280;">${c.customer_city || ''}, ${c.customer_region || ''}</span>
+              </div>
+            </td>
+            <td>
+              <span class="stat-badge">${c.total_orders} Orders</span>
+            </td>
+            <td>
+              <div class="stat-value">GHS ${Number(c.lifetime_value).toFixed(2)}</div>
+              <div class="stat-label">Total Spent</div>
+            </td>
+            <td>
+              <div class="stat-value" style="font-size: 14px;">${lastOrderDate}</div>
+              <div class="stat-label">First: ${new Date(c.first_order_at).toLocaleDateString()}</div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+  </script>
+</body>
+</html>

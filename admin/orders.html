@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Orders</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; min-height: calc(100vh - 56px); }
+
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 16px; }
+    .header-row h2 { margin: 0; font-size: 24px; }
+    
+    .toolbar { display: flex; gap: 12px; }
+    .search-box { padding: 10px 16px; border: 1px solid #d1d5db; border-radius: 6px; width: 250px; font-size: 14px; }
+    .status-filter { padding: 10px 16px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; cursor: pointer; }
+
+    .table-wrap { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+    tr:last-child td { border-bottom: 0; }
+    
+    .order-number { font-weight: 700; color: #1f6feb; }
+    .customer-info { font-size: 13px; color: #4b5563; line-height: 1.5; }
+    .customer-info strong { color: #111827; }
+    
+    .items-list { margin: 0; padding-left: 16px; font-size: 13px; color: #4b5563; }
+    
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; text-transform: capitalize; margin-bottom: 8px; }
+    .badge-pending { background: #fef08a; color: #854d0e; }
+    .badge-confirmed { background: #bfdbfe; color: #1e40af; }
+    .badge-processing { background: #ddd6fe; color: #5b21b6; }
+    .badge-ready { background: #bae6fd; color: #0369a1; }
+    .badge-delivered { background: #d1fae5; color: #065f46; }
+    .badge-cancelled { background: #fee2e2; color: #991b1b; }
+
+    .status-select { padding: 6px; border-radius: 6px; border: 1px solid #d1d5db; font-size: 13px; font-family: inherit; cursor: pointer; background: #fff; }
+    .btn-whatsapp { display: inline-block; background: #25D366; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-top: 6px; }
+    .btn-whatsapp:hover { background: #1fa855; }
+    .empty-state { text-align: center; padding: 40px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    let allOrders = [];
+
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "orders.html" });
+      
+      main.innerHTML = `
+        <div class="header-row">
+          <h2>Orders</h2>
+          <div class="toolbar">
+            <input type="text" id="searchInput" class="search-box" placeholder="Search name, phone, or order #" />
+            <select id="statusFilter" class="status-filter">
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="processing">Processing</option>
+              <option value="ready">Ready</option>
+              <option value="delivered">Delivered</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order / Date</th>
+                <th>Customer & Delivery</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody">
+              <tr><td colspan="5" class="empty-state">Loading orders...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById("searchInput").addEventListener("input", filterOrders);
+      document.getElementById("statusFilter").addEventListener("change", filterOrders);
+
+      loadOrders();
+    })();
+
+    async function loadOrders() {
+      const tbody = document.getElementById("ordersTableBody");
+      const { data: orders, error } = await sb
+        .from("orders")
+        .select(`*, order_items (*)`)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:red;">Failed to load orders.</td></tr>`;
+        return;
+      }
+
+      allOrders = orders;
+      renderTable(allOrders);
+    }
+
+    function filterOrders() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const status = document.getElementById("statusFilter").value;
+
+      let filtered = allOrders;
+
+      if (status !== "all") {
+        filtered = filtered.filter(o => o.order_status === status);
+      }
+
+      if (query) {
+        filtered = filtered.filter(o => 
+          o.order_number.toLowerCase().includes(query) ||
+          o.customer_name.toLowerCase().includes(query) ||
+          o.customer_phone.includes(query)
+        );
+      }
+
+      renderTable(filtered);
+    }
+
+    function renderTable(orders) {
+      const tbody = document.getElementById("ordersTableBody");
+
+      if (orders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No orders found matching your filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = orders.map(o => {
+        const date = new Date(o.created_at).toLocaleString();
+        const itemsHtml = o.order_items.map(item => 
+          `<li>${item.quantity}x ${item.product_name} (GHS ${Number(item.unit_price).toFixed(2)})</li>`
+        ).join("");
+
+        let waNumber = o.customer_phone;
+        if (waNumber.startsWith('0') && waNumber.length === 10) waNumber = '233' + waNumber.substring(1);
+        const waMsg = encodeURIComponent(`Hello ${o.customer_name}, this is regarding your order ${o.order_number}.`);
+        const waLink = `https://wa.me/${waNumber}?text=${waMsg}`;
+        const statusClass = `badge-${o.order_status}`;
+
+        return `
+          <tr>
+            <td>
+              <div class="order-number">${o.order_number}</div>
+              <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">${date}</div>
+            </td>
+            <td>
+              <div class="customer-info">
+                <strong>${o.customer_name}</strong><br/>
+                ${o.customer_phone}<br/>
+                ${o.customer_city}, ${o.customer_region}<br/>
+                ${o.delivery_address}
+                ${o.customer_notes ? `<br/><em style="color: #9ca3af;">Note: ${o.customer_notes}</em>` : ""}
+              </div>
+              <a href="${waLink}" target="_blank" class="btn-whatsapp">Message Customer</a>
+            </td>
+            <td><ul class="items-list">${itemsHtml}</ul></td>
+            <td><strong>GHS ${Number(o.estimated_total).toFixed(2)}</strong></td>
+            <td>
+              <div class="badge ${statusClass}" id="badge-${o.id}">${o.order_status}</div>
+              <select class="status-select" onchange="updateStatus('${o.id}', this.value)">
+                <option value="pending" ${o.order_status === 'pending' ? 'selected' : ''}>Pending</option>
+                <option value="confirmed" ${o.order_status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+                <option value="processing" ${o.order_status === 'processing' ? 'selected' : ''}>Processing</option>
+                <option value="ready" ${o.order_status === 'ready' ? 'selected' : ''}>Ready</option>
+                <option value="delivered" ${o.order_status === 'delivered' ? 'selected' : ''}>Delivered</option>
+                <option value="cancelled" ${o.order_status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.updateStatus = async function(orderId, newStatus) {
+      const badge = document.getElementById(`badge-${orderId}`);
+      badge.textContent = "Updating...";
+
+      const { error } = await sb.from("orders").update({ order_status: newStatus }).eq("id", orderId);
+
+      if (error) {
+        alert("Failed to update status: " + error.message);
+        return;
+      }
+
+      badge.className = `badge badge-${newStatus}`;
+      badge.textContent = newStatus;
+    }
+  </script>
+</body>
+</html>

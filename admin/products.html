@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Products</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+
+    /* Layout */
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .admin-topbar .who { font-size: 14px; opacity: .85; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link:hover { background: #f1f2f4; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; min-height: calc(100vh - 56px); }
+
+    /* Page UI */
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .header-row h2 { margin: 0; font-size: 24px; }
+    .btn-primary { background: #1f6feb; color: #fff; border: 0; padding: 10px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    .btn-primary:hover { background: #1557c0; }
+
+    .card { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; padding: 20px; margin-bottom: 24px; }
+    .card h3 { margin: 0 0 16px; font-size: 18px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .form-group { display: flex; flex-direction: column; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; color: #444; margin-bottom: 6px; font-weight: 500; }
+    input, select, textarea { padding: 10px; border: 1px solid #d5d8dd; border-radius: 6px; font-size: 14px; font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #1f6feb; }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .btn-save { background: #10b981; color: #fff; border: 0; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-cancel { background: #e5e7eb; color: #333; border: 0; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; margin-left: 10px; }
+    .btn-save:hover { background: #059669; }
+
+    /* Table */
+    .table-wrap { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
+    th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+    tr:last-child td { border-bottom: 0; }
+    
+    /* Dynamic Category Badge */
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #e5e7eb; color: #374151; }
+    .badge-active { background: #d1fae5; color: #065f46; }
+    .badge-inactive { background: #fee2e2; color: #991b1b; }
+
+    .btn-icon { background: none; border: 0; cursor: pointer; font-size: 13px; padding: 4px 8px; border-radius: 4px; }
+    .btn-edit { color: #1f6feb; }
+    .btn-edit:hover { background: #e8f0fe; }
+    .btn-delete { color: #ef4444; }
+    .btn-delete:hover { background: #fee2e2; }
+
+    .hidden { display: none !important; }
+
+    /* Image Preview Grid */
+    .img-preview { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid #e5e7eb; background: #f3f4f6; }
+    .preview-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .preview-item { position: relative; width: 80px; height: 80px; border-radius: 8px; border: 1px solid #e5e7eb; overflow: hidden; }
+    .preview-item img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-item .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(239, 68, 68, 0.9); color: white; border: 0; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .preview-item .remove-btn:hover { background: #dc2626; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    let currentProducts = [];
+    let editingId = null;
+    let existingImages = []; // To hold old images during edit
+    let filesToUpload = [];  // To hold newly selected files
+    let categoriesList = []; // To hold available categories
+
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "products.html" });
+      
+      main.innerHTML = `
+        <div class="header-row">
+          <h2>Products</h2>
+          <button class="btn-primary" id="btnAddNew">+ Add Product</button>
+        </div>
+
+        <!-- FORM -->
+        <div class="card hidden" id="productFormCard">
+          <h3 id="formTitle">Add New Product</h3>
+          <form id="productForm">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Product Name</label>
+                <input type="text" id="pName" required placeholder="e.g. Brake Pads (Front)" />
+              </div>
+              <div class="form-group">
+                <label>Category</label>
+                <select id="pCategory" required>
+                  <option value="">Loading categories...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Price (GHS)</label>
+                <input type="number" id="pPrice" step="0.01" min="0" required placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label>Stock Quantity</label>
+                <input type="number" id="pStock" min="0" required value="1" />
+              </div>
+              <div class="form-group">
+                <label>Status</label>
+                <select id="pActive">
+                  <option value="true">Active (Visible in Shop)</option>
+                  <option value="false">Inactive (Hidden)</option>
+                </select>
+              </div>
+              
+              <!-- Multiple File Upload -->
+              <div class="form-group full">
+                <label>Product Images (Select multiple if needed)</label>
+                <input type="file" id="pImageFile" accept="image/*" multiple />
+                <div id="imagePreviewWrap" class="preview-grid"></div>
+              </div>
+
+              <div class="form-group full">
+                <label>Description</label>
+                <textarea id="pDescription" placeholder="Enter product details..."></textarea>
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+              <button type="submit" class="btn-save" id="btnSave">Save Product</button>
+              <button type="button" class="btn-cancel" id="btnCancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 60px;">Img</th>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th style="text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productTableBody">
+              <tr><td colspan="7" style="text-align:center; padding: 20px;">Loading products...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      // Event Listeners
+      document.getElementById("btnAddNew").addEventListener("click", () => showForm());
+      document.getElementById("btnCancel").addEventListener("click", hideForm);
+      document.getElementById("productForm").addEventListener("submit", handleSave);
+      
+      // Image preview listener (Multiple files)
+      document.getElementById("pImageFile").addEventListener("change", (e) => {
+        const newFiles = Array.from(e.target.files);
+        filesToUpload = [...filesToUpload, ...newFiles];
+        renderImagePreviews();
+        e.target.value = "";
+      });
+
+      // Load categories first, then products
+      await loadCategories();
+      loadProducts();
+    })();
+
+    async function loadCategories() {
+      const { data } = await sb.from("categories").select("id, name").order("name");
+      categoriesList = data || [];
+      
+      const select = document.getElementById("pCategory");
+      if (categoriesList.length > 0) {
+        select.innerHTML = categoriesList.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+      } else {
+        select.innerHTML = `<option value="">No categories found. Create one first.</option>`;
+      }
+    }
+
+    function renderImagePreviews() {
+      const wrap = document.getElementById("imagePreviewWrap");
+      wrap.innerHTML = "";
+
+      // 1. Render Existing Images (with remove button)
+      existingImages.forEach((url, index) => {
+        const div = document.createElement("div");
+        div.className = "preview-item";
+        div.innerHTML = `
+          <img src="${url}" />
+          <button type="button" class="remove-btn" onclick="removeExistingImage(${index})">&times;</button>
+        `;
+        wrap.appendChild(div);
+      });
+
+      // 2. Render Newly Selected Files (with remove button)
+      filesToUpload.forEach((file, index) => {
+        const url = URL.createObjectURL(file);
+        const div = document.createElement("div");
+        div.className = "preview-item";
+        div.innerHTML = `
+          <img src="${url}" />
+          <button type="button" class="remove-btn" onclick="removeNewFile(${index})">&times;</button>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    window.removeExistingImage = function(index) {
+      existingImages.splice(index, 1);
+      renderImagePreviews();
+    }
+
+    window.removeNewFile = function(index) {
+      filesToUpload.splice(index, 1);
+      renderImagePreviews();
+    }
+
+    async function loadProducts() {
+      const tbody = document.getElementById("productTableBody");
+      
+      const { data, error } = await sb
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:red; text-align:center;">Failed to load products.</td></tr>`;
+        return;
+      }
+
+      currentProducts = data;
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 20px;">No products found. Click "Add Product" to create one.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(p => {
+        // Find category name dynamically
+        const catObj = categoriesList.find(c => c.id === p.category);
+        const catName = catObj ? catObj.name : p.category;
+        const catBadge = `<span class="badge">${catName}</span>`;
+          
+        const statusBadge = p.is_active 
+          ? `<span class="badge badge-active">Active</span>` 
+          : `<span class="badge badge-inactive">Inactive</span>`;
+
+        const price = Number(p.price).toFixed(2);
+        
+        const mainImage = (p.image_urls && p.image_urls.length > 0) ? p.image_urls[0] : null;
+        const imgHtml = mainImage 
+          ? `<img src="${mainImage}" class="img-preview" />` 
+          : `<div class="img-preview"></div>`;
+
+        return `
+          <tr>
+            <td>${imgHtml}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${catBadge}</td>
+            <td>GHS ${price}</td>
+            <td>${p.stock}</td>
+            <td>${statusBadge}</td>
+            <td style="text-align: right;">
+              <button class="btn-icon btn-edit" onclick="editProduct('${p.id}')">Edit</button>
+              <button class="btn-icon btn-delete" onclick="deleteProduct('${p.id}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function showForm(product = null) {
+      document.getElementById("productFormCard").classList.remove("hidden");
+      document.getElementById("productForm").reset();
+      
+      filesToUpload = []; 
+
+      if (product) {
+        editingId = product.id;
+        existingImages = product.image_urls || [];
+        
+        document.getElementById("formTitle").textContent = "Edit Product";
+        document.getElementById("pName").value = product.name;
+        document.getElementById("pCategory").value = product.category;
+        document.getElementById("pPrice").value = product.price;
+        document.getElementById("pStock").value = product.stock;
+        document.getElementById("pActive").value = product.is_active.toString();
+        document.getElementById("pDescription").value = product.description || "";
+      } else {
+        editingId = null;
+        existingImages = [];
+        document.getElementById("formTitle").textContent = "Add New Product";
+      }
+      
+      renderImagePreviews();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideForm() {
+      document.getElementById("productFormCard").classList.add("hidden");
+      editingId = null;
+    }
+
+    function editProduct(id) {
+      const product = currentProducts.find(p => p.id === id);
+      if (product) showForm(product);
+    }
+
+    async function handleSave(e) {
+      e.preventDefault();
+      
+      const catValue = document.getElementById("pCategory").value;
+      if (!catValue) return alert("Please select a category or create one first.");
+
+      const btn = document.getElementById("btnSave");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      let uploadedUrls = [];
+
+      if (filesToUpload.length > 0) {
+        btn.textContent = `Uploading (0/${filesToUpload.length})...`;
+        
+        for (let i = 0; i < filesToUpload.length; i++) {
+          const file = filesToUpload[i];
+          const fileExt = file.name.split('.').pop();
+          const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+          
+          btn.textContent = `Uploading (${i + 1}/${filesToUpload.length})...`;
+
+          const { data: uploadData, error: uploadError } = await sb.storage
+            .from('product-images')
+            .upload(fileName, file);
+
+          if (uploadError) {
+            alert("Error uploading image " + (i + 1) + ": " + uploadError.message);
+            btn.disabled = false;
+            btn.textContent = "Save Product";
+            return;
+          }
+
+          const { data: { publicUrl } } = sb.storage
+            .from('product-images')
+            .getPublicUrl(fileName);
+            
+          uploadedUrls.push(publicUrl);
+        }
+      }
+
+      let finalImages = [...existingImages, ...uploadedUrls];
+
+      btn.textContent = "Saving...";
+      const payload = {
+        name: document.getElementById("pName").value.trim(),
+        category: catValue,
+        price: parseFloat(document.getElementById("pPrice").value),
+        stock: parseInt(document.getElementById("pStock").value, 10),
+        is_active: document.getElementById("pActive").value === "true",
+        image_urls: finalImages,
+        description: document.getElementById("pDescription").value.trim() || null,
+      };
+
+      let error;
+      if (editingId) {
+        const res = await sb.from("products").update(payload).eq("id", editingId);
+        error = res.error;
+      } else {
+        const res = await sb.from("products").insert([payload]);
+        error = res.error;
+      }
+
+      btn.disabled = false;
+      btn.textContent = "Save Product";
+
+      if (error) {
+        alert("Error saving product: " + error.message);
+        return;
+      }
+
+      hideForm();
+      loadProducts();
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm("Are you sure you want to delete this product? This cannot be undone.")) return;
+
+      const { error } = await sb.from("products").delete().eq("id", id);
+      
+      if (error) {
+        alert("Error deleting product: " + error.message);
+        return;
+      }
+      
+      loadProducts();
+    }
+  </script>
+</body>
+</html>

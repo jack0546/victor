@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Categories</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; }
+
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .header-row h2 { margin: 0; font-size: 24px; }
+    .btn-primary { background: #1f6feb; color: #fff; border: 0; padding: 10px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+
+    .card { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; padding: 20px; margin-bottom: 24px; max-width: 500px; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; color: #374151; }
+    input { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+    .btn-save { background: #10b981; color: #fff; border: 0; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+
+    .table-wrap { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; overflow-x: auto; max-width: 800px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+    .badge { background: #e5e7eb; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-family: monospace; }
+    .btn-delete { color: #ef4444; background: none; border: 0; cursor: pointer; font-weight: 600; }
+    
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "categories.html" });
+      
+      main.innerHTML = `
+        <div class="header-row">
+          <h2>Categories</h2>
+          <button class="btn-primary" id="btnAddNew">+ Add Category</button>
+        </div>
+
+        <div class="card hidden" id="categoryFormCard">
+          <form id="categoryForm">
+            <div class="form-group">
+              <label>Category Name</label>
+              <input type="text" id="cName" required placeholder="e.g. Car Care Products" />
+              <small style="color:#6b7280; display:block; margin-top:6px;">The system will automatically generate an internal ID based on this name.</small>
+            </div>
+            <button type="submit" class="btn-save" id="btnSave">Save Category</button>
+            <button type="button" class="btn-cancel" style="background:#e5e7eb; margin-left:10px; border:0; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;" id="btnCancel">Cancel</button>
+          </form>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category Name</th>
+                <th>Internal ID (used in URL)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="categoryTableBody">
+              <tr><td colspan="3" style="text-align:center;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById("btnAddNew").addEventListener("click", () => {
+        document.getElementById("categoryFormCard").classList.remove("hidden");
+        document.getElementById("categoryForm").reset();
+      });
+      document.getElementById("btnCancel").addEventListener("click", () => {
+        document.getElementById("categoryFormCard").classList.add("hidden");
+      });
+      document.getElementById("categoryForm").addEventListener("submit", handleSave);
+
+      loadCategories();
+    })();
+
+    async function loadCategories() {
+      const tbody = document.getElementById("categoryTableBody");
+      const { data, error } = await sb.from("categories").select("*").order("name");
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:red; text-align:center;">Failed to load categories.</td></tr>`;
+        return;
+      }
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;">No categories found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(c => `
+        <tr>
+          <td><strong>${c.name}</strong></td>
+          <td><span class="badge">${c.id}</span></td>
+          <td>
+            <button class="btn-delete" onclick="deleteCategory('${c.id}', '${c.name}')">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleSave(e) {
+      e.preventDefault();
+      const name = document.getElementById("cName").value.trim();
+      
+      // Generate an ID from the name (e.g., "Car Care" -> "car_care")
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+      const btn = document.getElementById("btnSave");
+      btn.disabled = true; btn.textContent = "Saving...";
+
+      const { error } = await sb.from("categories").insert([{ id, name }]);
+
+      btn.disabled = false; btn.textContent = "Save Category";
+
+      if (error) {
+        alert("Error saving category: " + error.message);
+      } else {
+        document.getElementById("categoryFormCard").classList.add("hidden");
+        loadCategories();
+      }
+    }
+
+    window.deleteCategory = async function(id, name) {
+      if (!confirm(`Are you sure you want to delete "${name}"?\n\nWARNING: Any products in this category will be orphaned. You should move them to another category first.`)) return;
+
+      const { error } = await sb.from("categories").delete().eq("id", id);
+      if (error) {
+        alert("Error deleting: " + error.message);
+      } else {
+        loadCategories();
+      }
+    }
+  </script>
+</body>
+</html>

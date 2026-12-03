@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Settings</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    .admin-main { margin-left: 200px; padding: 24px; min-height: calc(100vh - 56px); }
+
+    .card { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; padding: 24px; max-width: 600px; }
+    .card h2 { margin: 0 0 20px; font-size: 20px; }
+    
+    .form-group { margin-bottom: 20px; }
+    label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; color: #374151; }
+    input { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
+    input:focus { outline: none; border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,0.1); }
+    
+    .btn-save { background: #10b981; color: #fff; border: 0; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 15px; }
+    .btn-save:hover { background: #059669; }
+    .success-msg { color: #10b981; font-weight: 600; margin-top: 16px; display: none; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "settings.html" });
+      
+      main.innerHTML = `
+        <div class="card">
+          <h2>Store Settings</h2>
+          <form id="settingsForm">
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" id="sName" required placeholder="e.g. AutoParts & Accessories" />
+            </div>
+            <div class="form-group">
+              <label>Owner WhatsApp Number (with Country Code)</label>
+              <input type="text" id="sWhatsapp" required placeholder="e.g. 233532340875" />
+              <small style="color:#6b7280; display:block; margin-top:6px;">Do not include the "+" sign. All customer orders will be sent to this number.</small>
+            </div>
+            <div class="form-group">
+              <label>Currency Symbol</label>
+              <input type="text" id="sCurrency" required placeholder="GHS" />
+            </div>
+            <button type="submit" class="btn-save" id="btnSave">Save Settings</button>
+            <div class="success-msg" id="successMsg">Settings saved successfully!</div>
+          </form>
+        </div>
+      `;
+
+      loadSettings();
+
+      document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnSave");
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+
+        const payload = {
+          business_name: document.getElementById("sName").value.trim(),
+          whatsapp_number: document.getElementById("sWhatsapp").value.trim(),
+          currency: document.getElementById("sCurrency").value.trim()
+        };
+
+        const { error } = await sb.from("settings").update(payload).eq("id", 1);
+
+        btn.disabled = false;
+        btn.textContent = "Save Settings";
+
+        if (error) {
+          alert("Error saving settings: " + error.message);
+        } else {
+          const msg = document.getElementById("successMsg");
+          msg.style.display = "block";
+          setTimeout(() => { msg.style.display = "none"; }, 3000);
+        }
+      });
+    })();
+
+    async function loadSettings() {
+      const { data } = await sb.from("settings").select("*").eq("id", 1).single();
+      if (data) {
+        document.getElementById("sName").value = data.business_name || "";
+        document.getElementById("sWhatsapp").value = data.whatsapp_number || "";
+        document.getElementById("sCurrency").value = data.currency || "GHS";
+      }
+    }
+  </script>
+</body>
+</html>

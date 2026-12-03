@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Checkout — Auto & Phone Shop</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f8f9fa; color: #222; }
+    
+    header { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); padding: 16px 20px; display: flex; justify-content: center; }
+    .logo { font-size: 24px; font-weight: 800; color: #1f6feb; text-decoration: none; }
+
+    .container { max-width: 1000px; margin: 40px auto; padding: 0 20px; display: flex; flex-wrap: wrap; gap: 30px; }
+    
+    .form-section { flex: 1; min-width: 300px; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,.05); }
+    .form-section h2 { margin: 0 0 20px; font-size: 22px; }
+    
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: #374151; }
+    input, textarea { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; font-family: inherit; }
+    input:focus, textarea:focus { outline: none; border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,0.1); }
+    textarea { resize: vertical; min-height: 80px; }
+    
+    .row { display: flex; gap: 16px; }
+    .row .form-group { flex: 1; }
+
+    .summary-section { width: 100%; max-width: 400px; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,.05); height: fit-content; }
+    .summary-section h3 { margin: 0 0 20px; font-size: 18px; }
+    
+    .summary-item { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; color: #4b5563; }
+    .summary-total { display: flex; justify-content: space-between; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 20px; font-weight: 800; color: #111827; }
+    
+    .btn-order { width: 100%; background: #25D366; color: #fff; border: 0; padding: 16px; border-radius: 8px; font-weight: 700; font-size: 16px; cursor: pointer; margin-top: 24px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+    .btn-order:hover { background: #1fa855; }
+    .btn-order:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    .back-link { display: block; text-align: center; margin-top: 16px; color: #6b7280; text-decoration: none; font-size: 14px; }
+    .back-link:hover { text-decoration: underline; }
+
+    @media (max-width: 800px) {
+      .container { flex-direction: column-reverse; }
+      .summary-section { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="logo">AutoParts & Accessories</a>
+  </header>
+
+  <div class="container">
+    <!-- Checkout Form -->
+    <div class="form-section">
+      <h2>Delivery Details</h2>
+      <form id="checkoutForm">
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="cName" required placeholder="John Doe" />
+        </div>
+        
+        <div class="form-group">
+          <label>Phone Number (WhatsApp) *</label>
+          <input type="tel" id="cPhone" required placeholder="024 123 4567" />
+        </div>
+
+        <div class="row">
+          <div class="form-group">
+            <label>Region *</label>
+            <input type="text" id="cRegion" required placeholder="Greater Accra" />
+          </div>
+          <div class="form-group">
+            <label>City / Town *</label>
+            <input type="text" id="cCity" required placeholder="Accra" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Delivery Address / Landmark *</label>
+          <textarea id="cAddress" required placeholder="e.g. Near Makola Market, House 12"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Delivery Instructions (Optional)</label>
+          <textarea id="cNotes" placeholder="e.g. Call me when you arrive at the junction"></textarea>
+        </div>
+      </form>
+    </div>
+
+    <!-- Order Summary -->
+    <div class="summary-section">
+      <h3>Order Summary</h3>
+      <div id="summaryItems">
+        <!-- Items inject here -->
+      </div>
+      <div class="summary-total">
+        <span>Total:</span>
+        <span id="summaryTotal">GHS 0.00</span>
+      </div>
+      <button class="btn-order" id="placeOrderBtn">
+        Place Order via WhatsApp
+      </button>
+      <a href="index.html" class="back-link">&larr; Return to Shop</a>
+    </div>
+  </div>
+
+  <script>
+    // 1. Init Supabase
+    const SUPABASE_URL = "https://lbakettqsqxzhipzklpn.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_2QM9ab7S-kTOCppq7EJ--Q_r09yLAsd"; 
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 2. State
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+    let ownerWhatsapp = "";
+    let businessName = "";
+
+    // 3. Load Cart and Settings on Boot
+    async function init() {
+      if (cart.length === 0) {
+        alert("Your cart is empty.");
+        window.location.href = "index.html";
+        return;
+      }
+
+      renderSummary();
+      await loadSettings();
+    }
+
+    function renderSummary() {
+      const container = document.getElementById("summaryItems");
+      let total = 0;
+
+      container.innerHTML = cart.map(item => {
+        const lineTotal = item.price * item.quantity;
+        total += lineTotal;
+        return `
+          <div class="summary-item">
+            <span>${item.quantity}x ${item.name}</span>
+            <span>GHS ${lineTotal.toFixed(2)}</span>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("summaryTotal").textContent = `GHS ${total.toFixed(2)}`;
+    }
+
+    async function loadSettings() {
+      const { data, error } = await sb.from("settings").select("whatsapp_number, business_name").single();
+      if (data) {
+        ownerWhatsapp = data.whatsapp_number;
+        businessName = data.business_name;
+      } else {
+        console.error("Failed to load settings:", error);
+        ownerWhatsapp = "233000000000"; // Fallback
+      }
+    }
+
+    // 4. Handle Button Click (Fixed)
+    document.getElementById("placeOrderBtn").addEventListener("click", async () => {
+      
+      // Manually validate the form since the button is outside the form tag
+      const form = document.getElementById("checkoutForm");
+      if (!form.checkValidity()) {
+        form.reportValidity(); // Shows the native "Please fill out this field" messages
+        return;
+      }
+
+      const btn = document.getElementById("placeOrderBtn");
+      btn.disabled = true;
+      btn.innerHTML = "Processing Order...";
+
+      // Prepare items for the RPC
+      const rpcItems = cart.map(item => ({
+        product_id: item.id,
+        quantity: item.quantity
+      }));
+
+      // Collect Customer Info
+      const customerName = document.getElementById("cName").value.trim();
+      const customerPhone = document.getElementById("cPhone").value.trim();
+      const region = document.getElementById("cRegion").value.trim();
+      const city = document.getElementById("cCity").value.trim();
+      const address = document.getElementById("cAddress").value.trim();
+      const notes = document.getElementById("cNotes").value.trim();
+
+      // Call the Database RPC
+      const { data, error } = await sb.rpc("create_guest_order", {
+        p_name: customerName,
+        p_phone: customerPhone,
+        p_region: region,
+        p_city: city,
+        p_address: address,
+        p_notes: notes,
+        p_items: rpcItems
+      });
+
+      if (error) {
+        alert("Failed to create order: " + error.message);
+        btn.disabled = false;
+        btn.innerHTML = "Place Order via WhatsApp";
+        return;
+      }
+
+      // Success! data contains { order_number, order_id, subtotal }
+      
+      // Build WhatsApp Message
+      let msg = `*New Order: ${data.order_number}*\n`;
+      msg += `*Business:* ${businessName}\n\n`;
+      msg += `*Customer Details:*\n`;
+      msg += `Name: ${customerName}\n`;
+      msg += `Phone: ${customerPhone}\n`;
+      msg += `Region: ${region}\n`;
+      msg += `City: ${city}\n`;
+      msg += `Address: ${address}\n`;
+      if (notes) msg += `Notes: ${notes}\n`;
+      
+      msg += `\n*Items Ordered:*\n`;
+      cart.forEach(item => {
+        msg += `- ${item.quantity}x ${item.name} (GHS ${Number(item.price).toFixed(2)})\n`;
+      });
+      
+      msg += `\n*Total Estimate: GHS ${Number(data.subtotal).toFixed(2)}*`;
+
+      // Encode and Redirect to WhatsApp
+      const encodedMsg = encodeURIComponent(msg);
+      
+      let waNumber = ownerWhatsapp;
+      if (waNumber.startsWith('0') && waNumber.length === 10) {
+         waNumber = '233' + waNumber.substring(1);
+      }
+
+      // Clear the cart
+      localStorage.removeItem('cart');
+
+      // Open WhatsApp
+      window.location.href = `https://wa.me/${waNumber}?text=${encodedMsg}`;
+    });
+
+    init();
+  </script>
+</body>
+</html>

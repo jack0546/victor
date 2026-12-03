@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — POS (Point of Sale)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; height: 100vh; overflow: hidden; }
+    .admin-topbar { height: 56px; background: #111827; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+    .admin-topbar .brand { font-weight: 600; }
+    .admin-topbar .right { display: flex; align-items: center; gap: 12px; }
+    .btn-logout { background: #ef4444; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    .admin-sidebar { position: fixed; top: 56px; left: 0; bottom: 0; width: 200px; background: #fff; border-right: 1px solid #e5e7eb; padding: 16px 10px; z-index: 10; }
+    .admin-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-link { padding: 10px 12px; border-radius: 6px; color: #333; text-decoration: none; font-size: 14px; }
+    .nav-link.active { background: #e8f0fe; color: #1f6feb; font-weight: 600; }
+    
+    .admin-main { margin-left: 200px; padding: 24px; display: flex; gap: 24px; height: calc(100vh - 56px); }
+
+    /* Left: Products */
+    .pos-products-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .pos-search { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; margin-bottom: 16px; }
+    
+    .pos-products { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; align-content: start; padding-bottom: 20px; }
+    .pos-card { background: #fff; padding: 16px; border-radius: 8px; border: 1px solid #e5e7eb; cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; }
+    .pos-card:hover { border-color: #1f6feb; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    .pos-card h4 { margin: 0 0 8px; font-size: 14px; flex: 1; }
+    .pos-card .price { font-weight: 700; color: #1f6feb; font-size: 15px; }
+    .pos-card .stock { font-size: 12px; color: #6b7280; margin-top: 4px; }
+
+    /* Right: Cart */
+    .pos-cart { width: 380px; background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; display: flex; flex-direction: column; flex-shrink: 0; }
+    .cart-header { padding: 16px 20px; border-bottom: 1px solid #e5e7eb; font-weight: 700; font-size: 18px; display: flex; justify-content: space-between; }
+    .cart-items { flex: 1; overflow-y: auto; padding: 20px; }
+    .pos-item { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 14px; border-bottom: 1px solid #f3f4f6; padding-bottom: 16px; }
+    .pos-item-info { flex: 1; }
+    .pos-item-title { font-weight: 600; margin-bottom: 4px; }
+    .pos-item-controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .qty-btn { background: #f3f4f6; border: 0; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .btn-remove { background: none; border: 0; color: #ef4444; font-size: 12px; cursor: pointer; text-decoration: underline; margin-left: auto; }
+    
+    .cart-footer { padding: 20px; border-top: 1px solid #e5e7eb; background: #f9fafb; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+    .total-row { display: flex; justify-content: space-between; font-size: 24px; font-weight: 800; margin-bottom: 20px; }
+    .btn-checkout { width: 100%; background: #10b981; color: #fff; border: 0; padding: 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 16px; }
+    .btn-checkout:hover { background: #059669; }
+    .btn-checkout:disabled { background: #9ca3af; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <script src="auth.js"></script>
+  <script>
+    let posCart = [];
+    let allProducts = [];
+
+    (async function init() {
+      const ctx = await guardAdminPage();
+      if (!ctx) return;
+      const main = renderAdminLayout({ profile: ctx.profile, activePage: "pos.html" });
+      
+      main.innerHTML = `
+        <div class="pos-products-wrap">
+          <input type="text" id="posSearch" class="pos-search" placeholder="Search products by name..." />
+          <div class="pos-products" id="posProducts">Loading products...</div>
+        </div>
+        <div class="pos-cart">
+          <div class="cart-header">
+            <span>Walk-in Order</span>
+            <span id="posCartCount" style="color:#6b7280; font-size:14px;">0 items</span>
+          </div>
+          <div class="cart-items" id="posCartItems">
+            <p style="text-align:center; color:#9ca3af; margin-top:20px;">Cart is empty</p>
+          </div>
+          <div class="cart-footer">
+            <div class="total-row"><span>Total:</span><span id="posTotal">GHS 0.00</span></div>
+            <button class="btn-checkout" id="posCheckoutBtn" onclick="completePOS()" disabled>Complete Sale</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("posSearch").addEventListener("input", (e) => {
+        filterPOSProducts(e.target.value.toLowerCase());
+      });
+
+      loadPOSProducts();
+    })();
+
+    async function loadPOSProducts() {
+      const { data } = await sb.from("products").select("*").eq("is_active", true).order("name");
+      allProducts = data;
+      renderPOSProducts(allProducts);
+    }
+
+    function filterPOSProducts(query) {
+      if (!query) return renderPOSProducts(allProducts);
+      const filtered = allProducts.filter(p => p.name.toLowerCase().includes(query));
+      renderPOSProducts(filtered);
+    }
+
+    function renderPOSProducts(products) {
+      const container = document.getElementById("posProducts");
+      if (products.length === 0) {
+        container.innerHTML = `<p style="color:#6b7280; grid-column: 1/-1;">No products found.</p>`;
+        return;
+      }
+
+      container.innerHTML = products.map(p => `
+        <div class="pos-card" onclick="addPOSItem('${p.id}')">
+          <h4>${p.name}</h4>
+          <div class="price">GHS ${Number(p.price).toFixed(2)}</div>
+          <div class="stock">Stock: ${p.stock}</div>
+        </div>
+      `).join("");
+    }
+
+    window.addPOSItem = function(id) {
+      const product = allProducts.find(p => p.id === id);
+      if (product.stock <= 0) return alert("This item is out of stock!");
+
+      const existing = posCart.find(i => i.id === id);
+      if (existing) {
+        if (existing.qty >= product.stock) return alert("Cannot add more than available stock.");
+        existing.qty++;
+      } else {
+        posCart.push({ ...product, qty: 1 });
+      }
+      renderPOSCart();
+    }
+
+    window.changePOSQty = function(id, delta) {
+      const item = posCart.find(i => i.id === id);
+      if (!item) return;
+
+      item.qty += delta;
+      if (item.qty <= 0) {
+        posCart = posCart.filter(i => i.id !== id);
+      } else if (item.qty > item.stock) {
+        alert("Cannot exceed available stock.");
+        item.qty = item.stock;
+      }
+      renderPOSCart();
+    }
+
+    window.removePOSItem = function(id) {
+      posCart = posCart.filter(i => i.id !== id);
+      renderPOSCart();
+    }
+
+    function renderPOSCart() {
+      const container = document.getElementById("posCartItems");
+      const btn = document.getElementById("posCheckoutBtn");
+      
+      if (posCart.length === 0) {
+        container.innerHTML = `<p style="text-align:center; color:#9ca3af; margin-top:20px;">Cart is empty</p>`;
+        document.getElementById("posCartCount").textContent = "0 items";
+        document.getElementById("posTotal").textContent = "GHS 0.00";
+        btn.disabled = true;
+        return;
+      }
+
+      let total = 0;
+      let count = 0;
+      container.innerHTML = posCart.map(item => {
+        total += item.price * item.qty;
+        count += item.qty;
+        return `
+          <div class="pos-item">
+            <div class="pos-item-info">
+              <div class="pos-item-title">${item.name}</div>
+              <div style="color:#6b7280; font-size:12px;">GHS ${Number(item.price).toFixed(2)} each</div>
+              <div class="pos-item-controls">
+                <button class="qty-btn" onclick="changePOSQty('${item.id}', -1)">-</button>
+                <span style="font-weight:600; width:20px; text-align:center;">${item.qty}</span>
+                <button class="qty-btn" onclick="changePOSQty('${item.id}', 1)">+</button>
+                <button class="btn-remove" onclick="removePOSItem('${item.id}')">Remove</button>
+              </div>
+            </div>
+            <div style="font-weight:700;">GHS ${(item.price * item.qty).toFixed(2)}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("posCartCount").textContent = `${count} items`;
+      document.getElementById("posTotal").textContent = `GHS ${total.toFixed(2)}`;
+      btn.disabled = false;
+    }
+
+    window.completePOS = async function() {
+      if (posCart.length === 0) return;
+      if (!confirm("Complete this sale? This will deduct stock and create an order record.")) return;
+      
+      const btn = document.getElementById("posCheckoutBtn");
+      btn.disabled = true; btn.textContent = "Processing...";
+
+      const orderNum = 'POS-' + Math.floor(Math.random() * 9000 + 1000);
+      let subtotal = posCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      
+      // 1. Create Order Record
+      const { data: order, error: orderError } = await sb.from("orders").insert([{
+        order_number: orderNum,
+        customer_name: "Walk-in Customer",
+        customer_phone: "0000000000",
+        customer_region: "In-Store",
+        customer_city: "In-Store",
+        delivery_address: "In-Store Purchase",
+        subtotal: subtotal,
+        estimated_total: subtotal,
+        order_status: "delivered"
+      }]).select().single();
+
+      if (orderError) {
+        alert("Failed to create order: " + orderError.message);
+        btn.disabled = false; btn.textContent = "Complete Sale";
+        return;
+      }
+
+      // 2. Create Order Items
+      const items = posCart.map(i => ({
+        order_id: order.id,
+        product_id: i.id,
+        product_name: i.name,
+        unit_price: i.price,
+        quantity: i.qty,
+        line_total: i.price * i.qty
+      }));
+      await sb.from("order_items").insert(items);
+
+      // 3. Deduct Stock from Products
+      for (let item of posCart) {
+        const newStock = item.stock - item.qty;
+        await sb.from("products").update({ stock: newStock }).eq("id", item.id);
+      }
+      
+      alert(`Sale completed!\nOrder: ${orderNum}\nTotal: GHS ${subtotal.toFixed(2)}`);
+      
+      // Reset Cart and reload products to reflect new stock
+      posCart = [];
+      renderPOSCart();
+      btn.textContent = "Complete Sale";
+      loadPOSProducts();
+    }
+  </script>
+</body>
+</html>

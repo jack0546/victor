@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About Us — AutoParts & Accessories</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --dark: #0f172a;
+      --gray: #64748b;
+      --light-gray: #f8fafc;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--light-gray); color: var(--dark); display: flex; flex-direction: column; min-height: 100vh; }
+    
+    /* Modern Navbar */
+    header { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+    .nav-container { max-width: 1300px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 22px; font-weight: 800; color: var(--dark); text-decoration: none; }
+    .logo span { color: var(--primary); }
+    .nav-links { display: flex; gap: 24px; }
+    .nav-links a { text-decoration: none; color: var(--gray); font-weight: 500; font-size: 15px; transition: color 0.2s; }
+    .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+    .cart-btn { background: var(--dark); color: #fff; border: 0; padding: 10px 20px; border-radius: 100px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .cart-count { background: var(--primary); color: #fff; padding: 2px 8px; border-radius: 100px; font-size: 12px; font-weight: 700; margin-left: 6px; }
+
+    /* About Content */
+    .main-content { flex: 1; max-width: 1000px; margin: 0 auto; padding: 80px 24px; width: 100%; }
+    
+    .about-hero { text-align: center; margin-bottom: 60px; }
+    .about-hero h1 { font-size: 48px; font-weight: 800; margin: 0 0 20px; color: var(--dark); letter-spacing: -1px; }
+    .about-hero p { font-size: 20px; color: var(--gray); max-width: 700px; margin: 0 auto; line-height: 1.6; }
+
+    .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-bottom: 80px; align-items: center; }
+    .about-text h2 { font-size: 32px; font-weight: 800; margin: 0 0 24px; color: var(--dark); }
+    .about-text p { font-size: 16px; line-height: 1.8; color: var(--gray); margin-bottom: 20px; }
+    .about-image { background: var(--border); border-radius: 20px; height: 400px; display: flex; justify-content: center; align-items: center; color: var(--gray); font-weight: 600; font-size: 20px; overflow: hidden; }
+    .about-image img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* Features */
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+    .feature-card { background: #fff; padding: 40px 30px; border-radius: 20px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,.02); border: 1px solid var(--border); }
+    .feature-card h3 { font-size: 20px; font-weight: 700; margin: 16px 0 12px; }
+    .feature-card p { color: var(--gray); font-size: 15px; line-height: 1.6; margin: 0; }
+    .feature-icon { font-size: 40px; }
+
+    /* Footer */
+    footer { background: var(--dark); color: #94a3b8; padding: 60px 24px 24px; margin-top: auto; }
+    .footer-container { max-width: 1300px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 40px; margin-bottom: 60px; }
+    .footer-col h3 { color: #fff; font-size: 16px; font-weight: 700; margin-top: 0; margin-bottom: 20px; }
+    .footer-col ul { list-style: none; padding: 0; margin: 0; }
+    .footer-col ul li { margin-bottom: 12px; }
+    .footer-col ul li a { color: #94a3b8; text-decoration: none; font-size: 15px; transition: color 0.2s; }
+    .footer-col ul li a:hover { color: #fff; }
+    .footer-bottom { text-align: center; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 14px; color: #64748b; }
+
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .about-hero h1 { font-size: 36px; }
+      .about-grid { grid-template-columns: 1fr; gap: 30px; }
+      .features-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">AutoParts<span>.</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="about.html" class="active">About Us</a>
+      </nav>
+      <button class="cart-btn" onclick="window.location.href='index.html'">
+        Return to Shop
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    
+    <div class="about-hero">
+      <h1>Driven by Quality. Powered by You.</h1>
+      <p>Welcome to AutoParts & Accessories. We are your trusted partner for high-quality vehicle components and the latest mobile phone essentials, delivered straight to your doorstep.</p>
+    </div>
+
+    <div class="about-grid">
+      <div class="about-text">
+        <h2>Our Story</h2>
+        <p>We started with a simple observation: finding reliable car parts and durable phone accessories in one place was harder than it should be. Whether you needed a brake pad that actually fit or a power bank that lasted the day, the market was full of uncertainty.</p>
+        <p>So, we built a solution. We curated a catalogue of top-tier products, tested for durability and performance. From essential engine components to smart gadgets, everything we sell is selected with your safety and convenience in mind.</p>
+        <p>Our mission is simple: to make shopping for your vehicle and phone essentials as easy, fast, and reliable as possible.</p>
+      </div>
+      <div class="about-image">
+        <!-- You can replace this with an actual image of your shop or team -->
+        <span>📸 Your Store Image Here</span>
+      </div>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🚚</div>
+        <h3>Fast Delivery</h3>
+        <p>We process and dispatch orders within 24 hours so you don't have to wait long to get back on the road.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💳</div>
+        <h3>Secure Momo Payment</h3>
+        <p>Order via WhatsApp, receive our Mobile Money details, and pay securely from your phone.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🛡️</div>
+        <h3>Quality Guaranteed</h3>
+        <p>Every product in our catalogue is hand-picked to ensure it meets our high standards for quality.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-container">
+      <div class="footer-col">
+        <h3>AutoParts.</h3>
+        <p style="font-size: 15px; line-height: 1.6; margin: 0;">Your one-stop shop for high-quality car parts and the latest phone accessories. Fast delivery and secure ordering.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Shop</h3>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html">Car Parts</a></li>
+          <li><a href="index.html">Phone Accessories</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Support</h3>
+        <ul>
+          <li><a href="#" onclick="alert('📦 Delivery Information:\n\nOnce your order is confirmed on WhatsApp, your items will be dispatched and delivered within 24 hours (depending on your exact location).')">Delivery Information</a></li>
+          <li><a href="#" onclick="alert('💳 Payment Methods:\n\nWe use secure Mobile Money (MoMo).\n\nAfter placing your order via WhatsApp, the shop owner will send you the MoMo number to make your payment. Once payment is confirmed, your order will be dispatched immediately.')">Payment Methods</a></li>
+          <li><a href="#" onclick="alert('🔄 Returns Policy:\n\nIf you receive a damaged or incorrect item, please contact us on WhatsApp within 7 days of purchase. We will arrange a replacement or refund.')">Returns Policy</a></li>
+          <li><a href="about.html">About Us</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Contact</h3>
+        <ul>
+          <li>📍 Accra, Ghana</li>
+          <li>📞 +233 XX XXX XXXX</li>
+          <li>✉️ info@autoparts.com</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      &copy; <script>document.write(new Date().getFullYear())</script> AutoParts & Accessories. All rights reserved.
+    </div>
+  </footer>
+
+</body>
+</html>

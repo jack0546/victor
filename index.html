@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoParts & Accessories — Premium Shop</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --dark: #0f172a;
+      --gray: #64748b;
+      --light-gray: #f8fafc;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { 
+      margin: 0; 
+      font-family: 'Inter', system-ui, sans-serif; 
+      background: var(--light-gray); 
+      color: var(--dark); 
+      display: flex; 
+      flex-direction: column; 
+      min-height: 100vh; 
+    }
+    
+    /* Modern Navbar */
+    header { 
+      background: rgba(255, 255, 255, 0.95); 
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky; 
+      top: 0; 
+      z-index: 100; 
+    }
+    .nav-container { 
+      max-width: 1300px; 
+      margin: 0 auto; 
+      padding: 16px 24px; 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      gap: 24px;
+    }
+    .logo { font-size: 22px; font-weight: 800; color: var(--dark); text-decoration: none; display: flex; align-items: center; gap: 8px; letter-spacing: -0.5px; }
+    .logo span { color: var(--primary); }
+    
+    .nav-links { display: flex; gap: 24px; }
+    .nav-links a { text-decoration: none; color: var(--gray); font-weight: 500; font-size: 15px; transition: color 0.2s; cursor: pointer; }
+    .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+
+    .cart-btn { 
+      background: var(--dark); 
+      color: #fff; 
+      border: 0; 
+      padding: 10px 20px; 
+      border-radius: 100px; 
+      font-weight: 600; 
+      cursor: pointer; 
+      display: flex; 
+      align-items: center; 
+      gap: 10px; 
+      font-size: 14px; 
+      transition: transform 0.2s, background 0.2s;
+    }
+    .cart-btn:hover { background: #1e293b; transform: translateY(-1px); }
+    .cart-count { background: var(--primary); color: #fff; padding: 2px 8px; border-radius: 100px; font-size: 12px; font-weight: 700; }
+
+    /* Modern Hero */
+    .hero { 
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); 
+      color: #fff; 
+      padding: 80px 24px; 
+      text-align: center; 
+      border-bottom: 1px solid var(--border);
+    }
+    .hero h1 { margin: 0 0 16px; font-size: 48px; font-weight: 800; letter-spacing: -1px; }
+    .hero p { margin: 0; color: #94a3b8; font-size: 20px; max-width: 600px; margin: 0 auto; font-weight: 400; }
+    
+    /* Main Content */
+    .main-content { flex: 1; max-width: 1300px; margin: 0 auto; width: 100%; padding: 0 24px; }
+    
+    /* Toolbar */
+    .toolbar { margin: 32px 0 40px; display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; align-items: center; }
+    .search-box { flex: 1; min-width: 300px; position: relative; }
+    .search-box input { 
+      width: 100%; padding: 16px 24px; border: 1px solid var(--border); border-radius: 100px; font-size: 15px; 
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02); transition: 0.2s;
+    }
+    .search-box input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1); }
+    
+    .filters { display: flex; gap: 12px; flex-wrap: wrap; }
+    .filter-btn { 
+      background: #fff; 
+      border: 1px solid var(--border); 
+      padding: 10px 20px; 
+      border-radius: 100px; 
+      cursor: pointer; 
+      font-weight: 600; 
+      font-size: 14px;
+      color: var(--gray);
+      transition: all 0.2s; 
+    }
+    .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+
+    /* Modern Product Grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px; margin-bottom: 80px; }
+    .card { 
+      background: #fff; 
+      border-radius: 20px; 
+      overflow: hidden; 
+      border: 1px solid var(--border);
+      transition: transform 0.3s, box-shadow 0.3s; 
+      display: flex; 
+      flex-direction: column; 
+    }
+    .card:hover { transform: translateY(-6px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); }
+    .card-img { width: 100%; height: 240px; object-fit: cover; background: #f1f5f9; padding: 20px; }
+    .card-body { padding: 24px; flex: 1; display: flex; flex-direction: column; }
+    .card-category { font-size: 12px; text-transform: uppercase; font-weight: 700; color: var(--primary); letter-spacing: 1px; margin-bottom: 8px; }
+    .card-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; line-height: 1.3; flex: 1; color: var(--dark); }
+    .card-price { font-size: 24px; font-weight: 800; color: var(--dark); margin-bottom: 20px; }
+    .btn-add { 
+      width: 100%; 
+      background: var(--light-gray); 
+      color: var(--primary); 
+      border: 1px solid var(--border); 
+      padding: 14px; 
+      border-radius: 12px; 
+      font-weight: 700; 
+      font-size: 15px;
+      cursor: pointer; 
+      transition: 0.2s; 
+    }
+    .btn-add:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Modern Cart Drawer */
+    .cart-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    .cart-overlay.open { opacity: 1; pointer-events: auto; }
+    .cart-drawer { 
+      position: fixed; top: 0; right: 0; bottom: 0; width: 100%; max-width: 440px; 
+      background: #fff; z-index: 201; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+      display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,0.1);
+    }
+    .cart-drawer.open { transform: translateX(0); }
+    
+    .cart-header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .cart-header h2 { margin: 0; font-size: 22px; font-weight: 800; }
+    .close-cart { background: var(--light-gray); border: 0; font-size: 20px; cursor: pointer; color: var(--gray); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+    .close-cart:hover { background: var(--border); color: var(--dark); }
+    
+    .cart-items { flex: 1; overflow-y: auto; padding: 24px; }
+    .cart-item { display: flex; gap: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--light-gray); padding-bottom: 20px; }
+    .cart-item-img { width: 80px; height: 80px; object-fit: cover; border-radius: 12px; background: var(--light-gray); padding: 8px; }
+    .cart-item-info { flex: 1; }
+    .cart-item-title { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+    .cart-item-price { color: var(--gray); font-size: 14px; margin-bottom: 12px; font-weight: 500; }
+    .qty-controls { display: flex; align-items: center; gap: 12px; }
+    .qty-btn { background: var(--light-gray); border: 1px solid var(--border); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: 600; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+    .qty-btn:hover { border-color: var(--gray); }
+    .btn-remove { background: none; border: 0; color: #ef4444; font-size: 13px; cursor: pointer; font-weight: 600; margin-left: auto; transition: 0.2s; }
+    .btn-remove:hover { text-decoration: underline; }
+
+    .cart-footer { padding: 24px; border-top: 1px solid var(--border); background: var(--light-gray); }
+    .cart-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 24px; margin-bottom: 20px; color: var(--dark); }
+    .btn-checkout { 
+      width: 100%; background: var(--primary); color: #fff; border: 0; padding: 18px; 
+      border-radius: 12px; font-weight: 700; font-size: 16px; cursor: pointer; 
+      transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 10px;
+    }
+    .btn-checkout:hover { background: var(--primary-hover); box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4); }
+
+    /* Modern Footer */
+    footer { background: var(--dark); color: #94a3b8; padding: 60px 24px 24px; margin-top: auto; }
+    .footer-container { max-width: 1300px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 40px; margin-bottom: 60px; }
+    .footer-col h3 { color: #fff; font-size: 16px; font-weight: 700; margin-top: 0; margin-bottom: 20px; letter-spacing: 0.5px; }
+    .footer-col ul { list-style: none; padding: 0; margin: 0; }
+    .footer-col ul li { margin-bottom: 12px; }
+    .footer-col ul li a { color: #94a3b8; text-decoration: none; font-size: 15px; transition: color 0.2s; }
+    .footer-col ul li a:hover { color: #fff; }
+    .footer-bottom { text-align: center; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 14px; color: #64748b; }
+
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .hero h1 { font-size: 36px; }
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .filters { overflow-x: auto; padding-bottom: 8px; flex-wrap: nowrap; }
+      .filter-btn { flex-shrink: 0; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">AutoParts<span>.</span></a>
+      
+      <nav class="nav-links">
+        <a href="index.html" class="active">Home</a>
+        <div id="navCategories" style="display: flex; gap: 24px;"></div>
+        <a href="about.html">About Us</a>
+      </nav>
+
+      <button class="cart-btn" id="openCartBtn">
+        Cart <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>Upgrade Your Ride & Your Tech.</h1>
+    <p>Premium car parts and the latest phone accessories. Order seamlessly via WhatsApp.</p>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search for products, brands, or categories..." />
+      </div>
+      <div class="filters" id="filterButtons">
+        <button class="filter-btn active" data-filter="all">All Products</button>
+      </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="grid" id="productGrid">
+      <p style="text-align: center; width: 100%; grid-column: 1/-1; color: var(--gray);">Loading products...</p>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-container">
+      <div class="footer-col">
+        <h3>AutoParts.</h3>
+        <p style="font-size: 15px; line-height: 1.6; margin: 0;">Your one-stop shop for high-quality car parts and the latest phone accessories. Fast delivery and secure ordering.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Shop</h3>
+        <ul id="footerCategories">
+          <li><a href="index.html">Home</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Support</h3>
+        <ul>
+          <li><a href="#" onclick="alert('📦 Delivery Information:\n\nOnce your order is confirmed on WhatsApp, your items will be dispatched and delivered within 24 hours (depending on your exact location).')">Delivery Information</a></li>
+          <li><a href="#" onclick="alert('💳 Payment Methods:\n\nWe use secure Mobile Money (MoMo).\n\nAfter placing your order via WhatsApp, the shop owner will send you the MoMo number to make your payment. Once payment is confirmed, your order will be dispatched immediately.')">Payment Methods</a></li>
+          <li><a href="#" onclick="alert('🔄 Returns Policy:\n\nIf you receive a damaged or incorrect item, please contact us on WhatsApp within 7 days of purchase. We will arrange a replacement or refund.')">Returns Policy</a></li>
+          <li><a href="about.html">About Us</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Contact</h3>
+        <ul>
+          <li>📍 Accra, Ghana</li>
+          <li>📞 +233 20516411</li>
+          <li>✉️ info@autoparts.com</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      &copy; <script>document.write(new Date().getFullYear())</script> AutoParts & Accessories. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- Cart Overlay & Drawer -->
+  <div class="cart-overlay" id="cartOverlay"></div>
+  <div class="cart-drawer" id="cartDrawer">
+    <div class="cart-header">
+      <h2>Your Cart</h2>
+      <button class="close-cart" id="closeCartBtn">&times;</button>
+    </div>
+    <div class="cart-items" id="cartItemsContainer"></div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total:</span>
+        <span id="cartTotal">GHS 0.00</span>
+      </div>
+      <button class="btn-checkout" id="checkoutBtn">Proceed to Checkout</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. Initialize Supabase
+    const SUPABASE_URL = "https://lbakettqsqxzhipzklpn.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_2QM9ab7S-kTOCppq7EJ--Q_r09yLAsd"; 
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 2. State
+    let allProducts = [];
+    let categoriesList = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+
+    // 3. DOM Elements
+    const grid = document.getElementById("productGrid");
+    const searchInput = document.getElementById("searchInput");
+    const cartDrawer = document.getElementById("cartDrawer");
+    const cartOverlay = document.getElementById("cartOverlay");
+    const cartCount = document.getElementById("cartCount");
+    const cartItemsContainer = document.getElementById("cartItemsContainer");
+    const cartTotal = document.getElementById("cartTotal");
+
+    // 4. Fetch Data
+    async function loadStore() {
+      // Fetch Categories
+      const { data: cats } = await sb.from("categories").select("*").order("name");
+      categoriesList = cats || [];
+      renderCategoryFilters();
+
+      // Fetch Products
+      const { data: prods, error } = await sb.from("products")
+        .select("*")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        grid.innerHTML = `<p style="color: red; text-align: center; width: 100%; grid-column: 1/-1;">Failed to load products.</p>`;
+        return;
+      }
+      allProducts = prods;
+      renderGrid();
+    }
+
+    // 5. Render Dynamic Filters
+    function renderCategoryFilters() {
+      const filterContainer = document.getElementById("filterButtons");
+      const navContainer = document.getElementById("navCategories");
+      const footerContainer = document.getElementById("footerCategories");
+
+      filterContainer.innerHTML = `<button class="filter-btn active" data-filter="all">All Products</button>`;
+      navContainer.innerHTML = "";
+      footerContainer.innerHTML = `<li><a href="index.html">Home</a></li>`;
+
+      categoriesList.forEach(cat => {
+        filterContainer.innerHTML += `<button class="filter-btn" data-filter="${cat.id}">${cat.name}</button>`;
+        navContainer.innerHTML += `<a href="#" onclick="filterFromNav('${cat.id}', event)">${cat.name}</a>`;
+        footerContainer.innerHTML += `<li><a href="#" onclick="filterFromNav('${cat.id}', event)">${cat.name}</a></li>`;
+      });
+
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentFilter = btn.dataset.filter;
+          renderGrid();
+        });
+      });
+    }
+
+    // 6. Render Grid
+    function renderGrid() {
+      let filtered = allProducts;
+
+      if (currentFilter !== 'all') {
+        filtered = filtered.filter(p => p.category === currentFilter);
+      }
+
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || (p.description && p.description.toLowerCase().includes(q)));
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<p style="text-align: center; width: 100%; grid-column: 1/-1; color: var(--gray);">No products found.</p>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const imgSrc = (p.image_urls && p.image_urls.length > 0) 
+          ? p.image_urls[0] 
+          : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' fill='%23f1f5f9'/%3E%3Ctext x='50%25' y='50%25' font-family='sans-serif' font-size='14' fill='%2394a3b8' text-anchor='middle' dominant-baseline='middle'%3ENo Image%3C/text%3E%3C/svg%3E";
+        
+        const catObj = categoriesList.find(c => c.id === p.category);
+        const categoryName = catObj ? catObj.name : p.category;
+        const price = Number(p.price).toFixed(2);
+
+        return `
+          <div class="card">
+            <a href="product.html?id=${p.id}" style="text-decoration: none; color: inherit; display: flex; flex-direction: column; flex: 1;">
+              <img src="${imgSrc}" class="card-img" alt="${p.name}" loading="lazy" />
+              <div class="card-body">
+                <div class="card-category">${categoryName}</div>
+                <h3 class="card-title">${p.name}</h3>
+                <div class="card-price">GHS ${price}</div>
+              </div>
+            </a>
+            <div style="padding: 0 24px 24px 24px;">
+              <button class="btn-add" onclick="addToCart('${p.id}')">Add to Cart</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 7. Navigation Filter
+    window.filterFromNav = function(category, event) {
+      if (event) event.preventDefault();
+      
+      document.querySelectorAll(".filter-btn").forEach(b => {
+        b.classList.remove("active");
+        if (b.dataset.filter === category) b.classList.add("active");
+      });
+      
+      currentFilter = category;
+      renderGrid();
+      document.querySelector('.toolbar').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderGrid();
+    });
+
+    // 8. Cart Logic
+    function toggleCart(open) {
+      if (open) {
+        cartDrawer.classList.add("open");
+        cartOverlay.classList.add("open");
+      } else {
+        cartDrawer.classList.remove("open");
+        cartOverlay.classList.remove("open");
+      }
+    }
+
+    document.getElementById("openCartBtn").addEventListener("click", () => toggleCart(true));
+    document.getElementById("closeCartBtn").addEventListener("click", () => toggleCart(false));
+    cartOverlay.addEventListener("click", () => toggleCart(false));
+
+    function updateCartUI() {
+      const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+      cartCount.textContent = totalCount;
+
+      if (cart.length === 0) {
+        cartItemsContainer.innerHTML = `<p style="text-align: center; color: var(--gray); margin-top: 40px;">Your cart is empty.</p>`;
+      } else {
+        cartItemsContainer.innerHTML = cart.map(item => {
+          const imgSrc = item.image_url || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' fill='%23f1f5f9'/%3E%3C/svg%3E";
+          return `
+            <div class="cart-item">
+              <img src="${imgSrc}" class="cart-item-img" />
+              <div class="cart-item-info">
+                <h4 class="cart-item-title">${item.name}</h4>
+                <div class="cart-item-price">GHS ${Number(item.price).toFixed(2)}</div>
+                <div class="qty-controls">
+                  <button class="qty-btn" onclick="changeQty('${item.id}', -1)">-</button>
+                  <span style="font-weight: 600; width: 20px; text-align: center;">${item.quantity}</span>
+                  <button class="qty-btn" onclick="changeQty('${item.id}', 1)">+</button>
+                  <button class="btn-remove" onclick="removeFromCart('${item.id}')">Remove</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      cartTotal.textContent = `GHS ${total.toFixed(2)}`;
+    }
+
+    function saveCart() {
+      localStorage.setItem('cart', JSON.stringify(cart));
+      updateCartUI();
+    }
+
+    window.addToCart = function(productId) {
+      const product = allProducts.find(p => p.id === productId);
+      if (!product) return;
+
+      const cartImage = (product.image_urls && product.image_urls.length > 0) ? product.image_urls[0] : null;
+      const existing = cart.find(item => item.id === productId);
+      
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image_url: cartImage, 
+          category: product.category,
+          quantity: 1
+        });
+      }
+      
+      saveCart();
+      toggleCart(true);
+    }
+
+    window.changeQty = function(productId, delta) {
+      const item = cart.find(i => i.id === productId);
+      if (!item) return;
+
+      item.quantity += delta;
+      if (item.quantity <= 0) {
+        removeFromCart(productId);
+      } else {
+        saveCart();
+      }
+    }
+
+    window.removeFromCart = function(productId) {
+      cart = cart.filter(item => item.id !== productId);
+      saveCart();
+    }
+
+    document.getElementById("checkoutBtn").addEventListener("click", () => {
+      if (cart.length === 0) {
+        alert("Your cart is empty.");
+        return;
+      }
+      window.location.href = "checkout.html";
+    });
+
+    // 9. Boot
+    updateCartUI();
+    loadStore();
+  </script>
+</body>
+</html>
